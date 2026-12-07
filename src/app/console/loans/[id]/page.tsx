@@ -73,6 +73,11 @@ export default async function ConsoleLoanPage({ params }: { params: Promise<{ id
           <Card className="border-brand-200 p-5">
             <h2 className="text-[15px] font-bold text-ink">Next step</h2>
             <div className="mt-4">
+              {loan.bookedManually && (
+                <p className="mb-4 rounded-[7px] bg-canvas px-3 py-2 text-xs text-body">
+                  <b>Booked manually</b>: paid out outside DigitMonie on {loan.disbursedAt ? formatDate(loan.disbursedAt.toISOString()) : "—"} ({loan.payoutBank}{loan.disbursementReference ? `, ref ${loan.disbursementReference}` : ""}). The customer didn&apos;t apply or accept terms in the app.
+                </p>
+              )}
               {loan.preparedById && (
                 <p className="mb-4 rounded-[7px] bg-canvas px-3 py-2 text-xs text-body">
                   Prepared by credit officer <b>{nameOf(data.preparerFirst, data.preparerLast)}</b>. {loan.termsAcceptedAt ? `The customer accepted the terms with their PIN on ${formatDate(loan.termsAcceptedAt.toISOString(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}.` : "Waiting for the customer to accept the terms in their app."}
@@ -222,7 +227,7 @@ export default async function ConsoleLoanPage({ params }: { params: Promise<{ id
             <div className="mt-3"><Facts rows={[
               ["Amount", ngn(loan.principal)], ["Paid out (after fee)", ngn(loan.principal - loan.processingFee)], ["Repay over", `${loan.tenorMonths} month${loan.tenorMonths > 1 ? "s" : ""}`],
               ["Monthly instalment", ngn(loan.instalment)], ["Interest", `${bpsToPercent(loan.monthlyRateBps)} a month (${loan.interestMethod}) · APR ${bpsToPercent(loan.aprBps)}`],
-              ["Total repayable", ngn(loan.totalRepayable)], ["Purpose", loan.purpose], ["Pay to", `${loan.payoutName} · ${loan.payoutBank} ${loan.payoutAccount}`],
+              ["Total repayable", ngn(loan.totalRepayable)], ["Purpose", loan.purpose], [loan.bookedManually ? "Paid by" : "Pay to", loan.bookedManually ? `${loan.payoutBank}${loan.payoutAccount ? ` ${loan.payoutAccount}` : ""}` : `${loan.payoutName} · ${loan.payoutBank} ${loan.payoutAccount}`],
             ]} /></div>
           </Card>
 
@@ -260,11 +265,12 @@ export default async function ConsoleLoanPage({ params }: { params: Promise<{ id
             <Card>
               <CardHeader title="Repayment schedule" subtitle={`Paid out ${loan.disbursedAt ? formatDate(loan.disbursedAt.toISOString()) : ""} · ref ${loan.disbursementReference ?? ""}`} />
               <div className="mt-3">
-                <Table head={["#", "Due", "Amount", "Late fee", "Paid", "Status"]}>
+                <Table head={["#", "Due", "Principal", "Interest", "Amount", "Late fee", "Paid", "Status"]}>
                   {balance.instalments.map((i) => (
                     <tr key={i.id} className={i.status === "overdue" ? "bg-danger-soft/40" : ""}>
                       <td className="px-5 py-2.5 text-muted">{i.n}</td><td className="px-5 py-2.5">{formatDate(i.dueDate)}</td>
-                      <td className="px-5 py-2.5 tabular-nums">{ngn(i.principal + i.interest)}</td><td className="px-5 py-2.5 tabular-nums">{i.lateFee ? ngn(i.lateFee) : "—"}</td>
+                      <td className="px-5 py-2.5 tabular-nums">{ngn(i.principal)}</td><td className="px-5 py-2.5 tabular-nums">{ngn(i.interest)}</td>
+                      <td className="px-5 py-2.5 font-semibold tabular-nums">{ngn(i.principal + i.interest)}</td><td className="px-5 py-2.5 tabular-nums">{i.lateFee ? ngn(i.lateFee) : "—"}</td>
                       <td className="px-5 py-2.5 tabular-nums">{i.paid ? ngn(i.paid) : "—"}</td><td className="px-5 py-2.5"><StatusBadge status={i.status} /></td>
                     </tr>
                   ))}

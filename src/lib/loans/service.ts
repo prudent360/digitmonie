@@ -329,7 +329,7 @@ const CASH_ACCOUNT = { flutterwave: "flutterwave", paystack: "paystack", manual:
  * is paid first, then interest, then principal. Posts the matching ledger entry and closes the loan when
  * nothing is left. Claims the payment row first so a webhook and a redirect can't both apply it.
  */
-export async function settlePayment(reference: string): Promise<{ applied: boolean; loan?: Loan }> {
+export async function settlePayment(reference: string, opts: { notifyCustomer?: boolean } = {}): Promise<{ applied: boolean; loan?: Loan }> {
   const db = await getDb();
   const outcome = await db.transaction(async (tx) => {
     const [payment] = await tx.update(loanPayments).set({ status: "success", paidAt: new Date() })
@@ -381,7 +381,7 @@ export async function settlePayment(reference: string): Promise<{ applied: boole
   await settlePromises(loan);
   await logAudit({ actorId: payment.recordedById, action: "loan.payment", summary: `received ${naira(payment.amount)} on ${loan.reference} (${payment.method}, ${payment.reference})${remaining === 0 ? " · loan fully repaid" : ""}`, target: { type: "loan", id: loan.id } });
   await report(loan, remaining === 0 ? "repaid" : "payment");
-  await notify(loan.userId, remaining === 0 ? `thank you! Your loan ${loan.reference} is fully repaid. Your limit may now increase.` : `we received ${naira(payment.amount)} for loan ${loan.reference}. ${naira(remaining)} left to pay.`, { title: remaining === 0 ? "Loan fully repaid" : "Payment received", email: remaining === 0 ? { template: "loan_repaid", vars: { reference: loan.reference } } : { template: "payment_received", vars: { reference: loan.reference, amount: naira(payment.amount), remaining: naira(remaining) } } });
+  if (opts.notifyCustomer !== false) await notify(loan.userId, remaining === 0 ? `thank you! Your loan ${loan.reference} is fully repaid. Your limit may now increase.` : `we received ${naira(payment.amount)} for loan ${loan.reference}. ${naira(remaining)} left to pay.`, { title: remaining === 0 ? "Loan fully repaid" : "Payment received", email: remaining === 0 ? { template: "loan_repaid", vars: { reference: loan.reference } } : { template: "payment_received", vars: { reference: loan.reference, amount: naira(payment.amount), remaining: naira(remaining) } } });
   return { applied: true, loan };
 }
 

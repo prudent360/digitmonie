@@ -274,6 +274,8 @@ export const loans = pgTable("loans", {
   disbursedAt: timestamp("disbursed_at", { withTimezone: true }),
   disbursementReference: text("disbursement_reference"),
   closedAt: timestamp("closed_at", { withTimezone: true }),
+  /** Booked by staff for a loan already paid out outside DigitMonie (cash, own bank transfer, older records). */
+  bookedManually: boolean("booked_manually").notNull().default(false),
   /** Staff member chasing this loan when it's overdue. */
   collectorId: integer("collector_id").references(() => users.id, { onDelete: "set null" }),
   createdAt: createdAt(),

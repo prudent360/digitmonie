@@ -187,7 +187,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
 
         <div className="space-y-6">
           <Card>
-            <CardHeader title="Loans and repayment plans" subtitle="Open a loan to see each instalment and payment" />
+            <CardHeader title="Loans and repayment plans" subtitle="Open a loan to see each instalment and payment" action={can(staff, "loans.approve") && !current && user.status === "active" ? <Link href={`/console/customers/${user.id}/book-loan`} className="shrink-0 rounded-[7px] border border-brand-200 px-3 py-1.5 text-xs font-bold text-brand hover:bg-brand-50">Book a manual loan</Link> : undefined} />
             {loans.length ? (
               <div className="divide-y divide-line border-t border-line">
                 {loans.map(({ loan, productName }) => {

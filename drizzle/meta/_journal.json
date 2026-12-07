@@ -64,6 +64,13 @@
       "when": 1791989303131,
       "tag": "0008_officers",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796665234977,
+      "tag": "0009_manual_loans",
+      "breakpoints": true
     }
   ]
 }

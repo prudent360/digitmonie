@@ -6,7 +6,8 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/db";
 import { creditProfiles, kycProfiles, loanProducts, users } from "@/db/schema";
 import { logAudit } from "@/lib/audit";
-import { can, fullName, requireCustomer, requirePermission, requireStaff } from "@/lib/auth";
+import { can, fullName, loadUser, requireCustomer, requirePermission, requireStaff } from "@/lib/auth";
+import { bookManualLoan, type BookingChannel } from "@/lib/loans/manual";
 import { formatNaira } from "@/lib/format";
 import { toKobo } from "@/lib/loans/math";
 import { startRepayment } from "@/lib/loans/repay";
@@ -143,6 +144,26 @@ export async function setLimitOverride(userId: number, _: FormState, fd: FormDat
   await logAudit({ actorId: staff.id, action: "credit.limit_override", summary: value === null ? `removed the limit override for ${fullName(customer)}` : `set ${fullName(customer)}'s loan limit to ${formatNaira(value / 100)}`, target: { type: "user", id: userId } });
   revalidatePath("/console", "layout");
   return { notice: value === null ? "Using the calculated limit again." : "Limit updated." };
+}
+
+/** Book a loan that was already paid out outside DigitMonie; it starts active with its repayment plan. */
+export async function bookManualLoanAction(customerId: number, _: FormState, fd: FormData): Promise<FormState> {
+  const staff = await requirePermission("loans.approve");
+  const fields = Object.fromEntries([...fd.entries()].filter(([, v]) => typeof v === "string").map(([k, v]) => [k, String(v)]));
+  const customer = await loadUser(customerId);
+  if (!customer) return { error: "Customer not found.", fields };
+  const pct = (k: string) => Math.round(Number(str(fd, k) || "0") * 100);
+  const outcome = await bookManualLoan(staff, customer, {
+    productId: Number(str(fd, "productId")), principal: nairaToKobo(str(fd, "amount")), tenor: Number(str(fd, "tenor")),
+    monthlyRateBps: pct("monthlyRate"), interestMethod: str(fd, "interestMethod") === "flat" ? "flat" : "reducing",
+    processingFeeBps: pct("processingFee"), lateFeeBps: pct("lateFee"), disbursedOn: str(fd, "disbursedOn"),
+    channel: str(fd, "channel") as BookingChannel, bankName: str(fd, "bankName"), accountNumber: str(fd, "accountNumber").replace(/\D/g, ""),
+    reference: str(fd, "reference"), purpose: str(fd, "purpose"), alreadyRepaid: str(fd, "alreadyRepaid") === "" ? 0 : nairaToKobo(str(fd, "alreadyRepaid")),
+  });
+  if (!outcome.ok) return { error: outcome.error, fields };
+  revalidatePath("/console", "layout");
+  revalidatePath("/dashboard", "layout");
+  redirect(`/console/loans/${outcome.loanId}`);
 }
 
 /* ---------- Loan products ---------- */

@@ -1,0 +1,1 @@
+ALTER TABLE "loans" ADD COLUMN "booked_manually" boolean DEFAULT false NOT NULL;
